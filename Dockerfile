@@ -1,4 +1,4 @@
-FROM python:3.10-slim
+FROM python:3.12-slim
 
 # --- System deps required by Playwright browsers AND Tesseract ---
 # Added 'tesseract-ocr' to the install list
@@ -10,10 +10,9 @@ RUN apt-get update && apt-get install -y \
     libxfixes3 libpango-1.0-0 libcairo2 \
     # Tesseract OCR engine
     tesseract-ocr \
+    # FFmpeg for audio processing
+    ffmpeg \
     && rm -rf /var/lib/apt/lists/*
-
-# --- Install Playwright + Chromium ---
-RUN pip install playwright && playwright install --with-deps chromium
 
 # --- Install uv package manager ---
 RUN pip install uv
@@ -25,9 +24,13 @@ COPY . .
 
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONIOENCODING=utf-8
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
 # --- Install project dependencies using uv ---
-RUN uv sync --frozen
+RUN uv sync
+
+# --- Install Playwright browsers inside the venv ---
+RUN .venv/bin/python -m playwright install --with-deps chromium
 
 # HuggingFace Spaces exposes port 7860
 EXPOSE 7860

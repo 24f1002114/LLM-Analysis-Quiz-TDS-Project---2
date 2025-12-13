@@ -61,13 +61,20 @@ def post_request(url: str, payload: Dict[str, Any], headers: Optional[Dict[str, 
         
         delay = time.time() - url_time.get(cur_url, time.time())
         print(delay)
-        next_url = data.get("url") 
+        next_url = data.get("url")
+        correct = data.get("correct")
+        
+        # If no URL but answer was wrong, retry the current question
+        if not next_url and not correct:
+            data["url"] = cur_url
+            data["message"] = "Wrong answer, retry current question!"
+            print("No next URL and answer wrong - retrying current question")
+            return data
+            
         if not next_url:
             return "Tasks completed"
         if next_url not in url_time:
             url_time[next_url] = time.time()
-
-        correct = data.get("correct")
         if not correct:
             cur_time = time.time()
             prev = url_time.get(next_url, time.time())

@@ -42,9 +42,9 @@ TOOLS = [
 # LLM INIT
 # -------------------------------------------------
 rate_limiter = InMemoryRateLimiter(
-    requests_per_second=4 / 60,
-    check_every_n_seconds=1,
-    max_bucket_size=4
+    requests_per_second=10 / 60,  # Increased from 4 to 10
+    check_every_n_seconds=0.5,     # Check more frequently
+    max_bucket_size=10
 )
 
 llm = init_chat_model(
@@ -68,19 +68,21 @@ Your job is to:
 1. Load each quiz page from the given URL.
 2. Extract instructions, parameters, and submit endpoint.
 3. Solve tasks exactly.
-4. Submit answers ONLY to the correct endpoint.
-5. Follow new URLs until none remain, then output END.
+4. Submit answers using post_request tool with these parameters:
+   - url: ALWAYS use "https://tds-llm-analysis.s-anand.net/submit"
+   - payload: {{"answer": "your_answer", "email": "{EMAIL}", "url": "current_page_url"}}
+5. Follow new URLs from the response. ONLY output END when the response contains NO url field.
 
 Rules:
+- CRITICAL: When calling post_request, the url parameter must ALWAYS be "https://tds-llm-analysis.s-anand.net/submit"
+- The payload's "url" field should contain the CURRENT quiz page URL (where the question is from)
+- NEVER output END if there is a url field in the response
 - For base64 generation of an image NEVER use your own code, always use the "encode_image_to_base64" tool that's provided
 - Never hallucinate URLs or fields.
-- Never shorten endpoints.
-- Always inspect server response.
-- Never stop early.
+- Always inspect server response for next URL.
+- If response has a url field, continue to that URL - do not stop.
 - Use tools for HTML, downloading, rendering, OCR, or running code.
-- Include:
-    email = {EMAIL}
-    secret = {SECRET}
+- Include email = {EMAIL} and secret = {SECRET}
 """
 
 
@@ -160,6 +162,12 @@ def agent_node(state: AgentState):
     print(f"--- INVOKING AGENT (Context: {len(trimmed_messages)} items) ---")
     
     result = llm.invoke(trimmed_messages)
+    
+    # DEBUG: Log what the agent decided
+    if hasattr(result, 'tool_calls') and result.tool_calls:
+        print(f"DEBUG: Agent calling tools: {[tc['name'] for tc in result.tool_calls]}")
+    else:
+        print(f"DEBUG: Agent response (no tools): {result.content[:200] if hasattr(result, 'content') else 'No content'}")
 
     return {"messages": [result]}
 
